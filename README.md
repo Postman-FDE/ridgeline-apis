@@ -1,6 +1,6 @@
 # Ridgeline API Sandbox
 
-Six small HTTP APIs for a fictional sportsbook and casino, built with Next.js and deployable to Vercel. Each API has its own owner, its own OpenAPI spec and its own bearer key. I built it as a realistic target for demos of API discovery (Postman API Catalog), contract testing, and credential governance for AI agents (Postman Passport).
+Seven small HTTP APIs for a fictional sportsbook and casino, built with Next.js and deployable to Vercel. Each API has its own owner, its own OpenAPI spec and its own bearer key. I built it as a realistic target for demos of API discovery (Postman API Catalog), contract testing, and credential governance for AI agents (Postman Passport).
 
 > Ridgeline is a fictional company. All players, markets and keys are sandbox data.
 
@@ -140,6 +140,7 @@ All of it is generated from one file, `lib/docs.mjs`, so the specs, the collecti
 | player-limits | Team Responsible Gaming | `POST /player-limits/v1/eligibility/check`, `POST /player-limits/v1/limits` | `RIDGELINE_PLAYER_LIMITS_KEY` |
 | bets (v2) | Team Bet Platform | `POST /bets/v1/bets`, `GET /bets/v1/bets` | `RIDGELINE_BETS_KEY` |
 | geo-compliance | Team Compliance | `POST /geo-compliance/v1/location/check` | `RIDGELINE_GEO_COMPLIANCE_KEY` |
+| player-profiles | Team Player Experience | `POST /player-profiles/v1/profiles/get`, `/contact/update`, `/deletion-request` | `RIDGELINE_PLAYER_PROFILES_KEY` |
 | admin | (sandbox ops) | `POST /admin/v1/reset`, `GET /admin/v1/status` | not for demos |
 
 **Sandbox players:** P-1001 NJ active · P-1002 PA near its daily limit · **P-1003 MI self-excluded** · P-1004 NY (no casino) · **P-1005 NJ cool-off**.

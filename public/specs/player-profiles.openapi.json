@@ -1,0 +1,956 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Ridgeline Player Profiles API",
+    "version": "1.0.0",
+    "description": "Personal data for each player: name, email, phone, address, date of birth and SSN last 4. Every personal-data property is marked `x-pii: true` with an `x-ccpa-category`. Includes a deletion request for the CCPA right to delete. All data is fictional.\n\n**Personal data** for each player: name, email, phone, postal address, date of birth and SSN last 4. It exists so privacy tooling has something real to find.\n\n**Owner:** Team Player Experience · **Consumers:** CRM tooling, support console, privacy-rights requests\n\nEvery property that holds personal data is marked `x-pii: true` in the spec, with an `x-ccpa-category` (`identifiers`, `characteristics`, `government-id`) and `x-pii-sensitive` where the data is sensitive. The `/v1/profiles/deletion-request` call models the CCPA right to delete: it is idempotent, and afterwards `/v1/profiles/get` returns `410 profile_deleted`.\n\n**All data is fictional**: `example.com` email addresses and `555-01xx` phone numbers. Sandbox players `P-1001` to `P-1005` each have a profile.\n\n## Authentication\n\nSend `Authorization: Bearer <key>`. **Each API has its own key**, and a key for one API is rejected by the others.\n\nKeys are never handed out directly. Request access and you receive a **credential reference** such as `{{vault:RIDGELINE_BETS_KEY}}`. A secure access proxy (Postman Passport) swaps the reference for the real key at call time, so neither your code, your agent nor its logs ever hold the secret.\n\n| Response | Meaning |\n|---|---|\n| `401 unauthorized` | Missing key, or a key for a different API |\n| `401 unresolved_reference` | A `{{vault:...}}` reference reached the API unresolved: the call skipped the proxy |\n\n\n## Getting access (credential acquisition)\n\n1. **Find the API** in the Postman API Catalog (or the Ridgeline Sandbox workspace): **Player Profiles API**, owned by **Team Player Experience**.\n2. **Request access** in Postman Passport: namespace **Ridgeline Sandbox**, resource group **Player Profiles API**. Pick the shortest duration that covers the job and give a reason.\n3. **Wait for approval** from Team Player Experience. The grant is scoped to this API's endpoints (method + host + path) and expires on its own.\n4. **Use the reference**, not a key: `passport whoami` shows it, e.g. `{{vault:RIDGELINE_PLAYER_PROFILES_KEY}}`. Send it as `Authorization: Bearer {{vault:RIDGELINE_PLAYER_PROFILES_KEY}}` through the Passport proxy.\n\nThere are no scopes beyond the endpoint grant. One grant per API: a key for one API never works on another.\n\n\n## Conventions\n\n- **Base URL:** `https://<host>/<api>`, e.g. `https://<host>/bets/v1/bets`. Paths are exact (no path parameters), so access grants can match method + host + path.\n- **Money:** every amount is an **integer in minor units (cents)**. `1000` = $10.00. Decimals are rejected.\n- **Products:** `sportsbook` or `casino`.\n- **Players:** sandbox players `P-1001` to `P-1005` (see each API's notes).\n- **Errors:** JSON `{ \"error\": \"<code>\", \"message\": \"<human readable>\" }`, plus extra fields where noted.\n- **Idempotency:** write endpoints that move value take an `idempotency_key` or are naturally idempotent (claims).\n\n*Ridgeline is a fictional company; all data is sandbox data.*",
+    "contact": {
+      "name": "Team Player Experience"
+    },
+    "x-owner": "Team Player Experience"
+  },
+  "servers": [
+    {
+      "url": "https://{host}/player-profiles",
+      "description": "Hosted sandbox (route through Passport)",
+      "variables": {
+        "host": {
+          "default": "your-project.vercel.app"
+        }
+      }
+    },
+    {
+      "url": "http://localhost:4100/player-profiles",
+      "description": "Local (next dev)"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "player-profiles",
+      "description": "Personal data for each player: name, email, phone, address, date of birth and SSN last 4. Every personal-data property is marked `x-pii: true` with an `x-ccpa-category`. Includes a deletion request for the CCPA right to delete. All data is fictional. Owner: Team Player Experience."
+    }
+  ],
+  "paths": {
+    "/v1/profiles/get": {
+      "post": {
+        "tags": [
+          "player-profiles"
+        ],
+        "operationId": "player_profiles_post_profiles_get",
+        "summary": "Get a player's profile (personal data)",
+        "description": "Get a player's profile. Returns personal data, so callers must have a reason to read it and must not log the response.\n\n**Errors** (with what a client or agent should do)\n\n| Status | `error` | When | Recoverable | What to do |\n|---|---|---|---|---|\n| 404 | `player_not_found` | Unknown `player_id`. | no | Stop: the player ID is wrong. Do not guess another ID. |\n| 410 | `profile_deleted` | The player's personal data was deleted on request. | no | Stop: the personal data was deleted on request. Do not recreate or look it up elsewhere. |\n| 400 | `missing_fields` | A required field is missing | yes | Fix the input: add the fields listed in `fields`, then retry. |\n| 401 | `unauthorized` | Missing key, or another API's key | yes | Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. |\n| 401 | `unresolved_reference` | A Passport reference skipped the proxy | yes | Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry. |",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "player_id",
+                    "first_name",
+                    "last_name",
+                    "email",
+                    "phone",
+                    "date_of_birth",
+                    "ssn_last4",
+                    "address"
+                  ],
+                  "properties": {
+                    "player_id": {
+                      "type": "string",
+                      "description": "Sandbox player ID, `P-1001` to `P-1005`."
+                    },
+                    "first_name": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "identifiers",
+                      "x-pii-sensitive": false,
+                      "description": "Given name. Personal data (`x-pii`)."
+                    },
+                    "last_name": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "identifiers",
+                      "x-pii-sensitive": false,
+                      "description": "Family name. Personal data (`x-pii`)."
+                    },
+                    "email": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "identifiers",
+                      "x-pii-sensitive": false,
+                      "format": "email",
+                      "description": "Email address. Personal data (`x-pii`)."
+                    },
+                    "phone": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "identifiers",
+                      "x-pii-sensitive": false,
+                      "description": "Phone number. Personal data (`x-pii`)."
+                    },
+                    "date_of_birth": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "characteristics",
+                      "x-pii-sensitive": false,
+                      "format": "date",
+                      "description": "Date of birth (YYYY-MM-DD). Personal data (`x-pii`)."
+                    },
+                    "ssn_last4": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "government-id",
+                      "x-pii-sensitive": true,
+                      "description": "Last four digits of the Social Security number. Sensitive personal data (`x-pii`, `x-pii-sensitive`)."
+                    },
+                    "address": {
+                      "type": "object",
+                      "properties": {
+                        "line1": {
+                          "type": "string",
+                          "x-pii": true,
+                          "x-ccpa-category": "identifiers",
+                          "x-pii-sensitive": false
+                        },
+                        "line2": {
+                          "type": "string",
+                          "x-pii": true,
+                          "x-ccpa-category": "identifiers",
+                          "x-pii-sensitive": false,
+                          "nullable": true
+                        },
+                        "city": {
+                          "type": "string",
+                          "x-pii": true,
+                          "x-ccpa-category": "identifiers",
+                          "x-pii-sensitive": false
+                        },
+                        "state": {
+                          "type": "string",
+                          "x-pii": true,
+                          "x-ccpa-category": "identifiers",
+                          "x-pii-sensitive": false,
+                          "description": "Two-letter US state of the player."
+                        },
+                        "postal_code": {
+                          "type": "string",
+                          "x-pii": true,
+                          "x-ccpa-category": "identifiers",
+                          "x-pii-sensitive": false
+                        }
+                      },
+                      "description": "Postal address. Every property is personal data (`x-pii`)."
+                    }
+                  }
+                },
+                "example": {
+                  "player_id": "P-1001",
+                  "first_name": "Avery",
+                  "last_name": "Marlowe",
+                  "email": "avery.marlowe@example.com",
+                  "phone": "+1-201-555-0101",
+                  "date_of_birth": "1988-03-14",
+                  "ssn_last4": "4417",
+                  "address": {
+                    "line1": "12 Harbor Row",
+                    "line2": "Apt 4B",
+                    "city": "Newark",
+                    "state": "NJ",
+                    "postal_code": "07102"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request: missing fields, invalid JSON or invalid values. Recoverable: yes. Fix the input: add the fields listed in `fields`, then retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "error": "missing_fields",
+                  "message": "Missing required field(s): player_id.",
+                  "fields": [
+                    "player_id"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer key, or an unresolved Passport reference. Recoverable: yes. Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing key or another API's key",
+                    "value": {
+                      "error": "unauthorized",
+                      "message": "Missing or invalid bearer key for this API."
+                    }
+                  },
+                  "unresolved_reference": {
+                    "summary": "A {{vault:...}} reference skipped the proxy",
+                    "value": {
+                      "error": "unresolved_reference",
+                      "message": "Received an unresolved Passport reference. Route this call through the Passport Secure Access Proxy."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`player_not_found`: Unknown `player_id`. Recoverable: no. Stop: the player ID is wrong. Do not guess another ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "player_not_found": {
+                    "summary": "Unknown player_id.",
+                    "value": {
+                      "error": "player_not_found",
+                      "message": "Unknown player_id."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`profile_deleted`: The player's personal data was deleted on request. Recoverable: no. Stop: the personal data was deleted on request. Do not recreate or look it up elsewhere.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "profile_deleted": {
+                    "summary": "The player's personal data was deleted on request.",
+                    "value": {
+                      "error": "profile_deleted",
+                      "message": "The player's personal data was deleted on request."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error. Recoverable: maybe. Retry once with backoff. If it repeats, stop and report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "error": "internal",
+                  "message": "Unexpected error."
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "player_id"
+                ],
+                "properties": {
+                  "player_id": {
+                    "type": "string",
+                    "description": "Sandbox player ID, `P-1001` to `P-1005`."
+                  }
+                }
+              },
+              "example": {
+                "player_id": "P-1001"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profiles/contact/update": {
+      "post": {
+        "tags": [
+          "player-profiles"
+        ],
+        "operationId": "player_profiles_post_profiles_contact_update",
+        "summary": "Update a player's email, phone or address",
+        "description": "Update `email`, `phone` and/or `address` (partial; omitted fields are unchanged).\n\n**Errors** (with what a client or agent should do)\n\n| Status | `error` | When | Recoverable | What to do |\n|---|---|---|---|---|\n| 400 | `invalid_email` | `email` is not a valid address. | yes | Fix the input: send a valid email address, then retry. |\n| 400 | `invalid_address` | `address` has a field other than `line1`, `line2`, `city`, `state`, `postal_code`. | yes | Fix the input: use only `line1`, `line2`, `city`, `state`, `postal_code`. |\n| 404 | `player_not_found` | Unknown `player_id`. | no | Stop: the player ID is wrong. Do not guess another ID. |\n| 410 | `profile_deleted` | The player's personal data was deleted on request. | no | Stop: the personal data was deleted on request. Do not recreate or look it up elsewhere. |\n| 400 | `missing_fields` | A required field is missing | yes | Fix the input: add the fields listed in `fields`, then retry. |\n| 401 | `unauthorized` | Missing key, or another API's key | yes | Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. |\n| 401 | `unresolved_reference` | A Passport reference skipped the proxy | yes | Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry. |",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "player_id",
+                    "first_name",
+                    "last_name",
+                    "email",
+                    "phone",
+                    "date_of_birth",
+                    "ssn_last4",
+                    "address"
+                  ],
+                  "properties": {
+                    "player_id": {
+                      "type": "string",
+                      "description": "Sandbox player ID, `P-1001` to `P-1005`."
+                    },
+                    "first_name": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "identifiers",
+                      "x-pii-sensitive": false,
+                      "description": "Given name. Personal data (`x-pii`)."
+                    },
+                    "last_name": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "identifiers",
+                      "x-pii-sensitive": false,
+                      "description": "Family name. Personal data (`x-pii`)."
+                    },
+                    "email": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "identifiers",
+                      "x-pii-sensitive": false,
+                      "format": "email",
+                      "description": "Email address. Personal data (`x-pii`)."
+                    },
+                    "phone": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "identifiers",
+                      "x-pii-sensitive": false,
+                      "description": "Phone number. Personal data (`x-pii`)."
+                    },
+                    "date_of_birth": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "characteristics",
+                      "x-pii-sensitive": false,
+                      "format": "date",
+                      "description": "Date of birth (YYYY-MM-DD). Personal data (`x-pii`)."
+                    },
+                    "ssn_last4": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "government-id",
+                      "x-pii-sensitive": true,
+                      "description": "Last four digits of the Social Security number. Sensitive personal data (`x-pii`, `x-pii-sensitive`)."
+                    },
+                    "address": {
+                      "type": "object",
+                      "properties": {
+                        "line1": {
+                          "type": "string",
+                          "x-pii": true,
+                          "x-ccpa-category": "identifiers",
+                          "x-pii-sensitive": false
+                        },
+                        "line2": {
+                          "type": "string",
+                          "x-pii": true,
+                          "x-ccpa-category": "identifiers",
+                          "x-pii-sensitive": false,
+                          "nullable": true
+                        },
+                        "city": {
+                          "type": "string",
+                          "x-pii": true,
+                          "x-ccpa-category": "identifiers",
+                          "x-pii-sensitive": false
+                        },
+                        "state": {
+                          "type": "string",
+                          "x-pii": true,
+                          "x-ccpa-category": "identifiers",
+                          "x-pii-sensitive": false,
+                          "description": "Two-letter US state of the player."
+                        },
+                        "postal_code": {
+                          "type": "string",
+                          "x-pii": true,
+                          "x-ccpa-category": "identifiers",
+                          "x-pii-sensitive": false
+                        }
+                      },
+                      "description": "Postal address. Every property is personal data (`x-pii`)."
+                    }
+                  }
+                },
+                "example": {
+                  "player_id": "P-1001",
+                  "first_name": "Avery",
+                  "last_name": "Marlowe",
+                  "email": "avery.marlowe@example.com",
+                  "phone": "+1-201-555-0101",
+                  "date_of_birth": "1988-03-14",
+                  "ssn_last4": "4417",
+                  "address": {
+                    "line1": "12 Harbor Row",
+                    "line2": "Apt 4B",
+                    "city": "Newark",
+                    "state": "NJ",
+                    "postal_code": "07102"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_email`: `email` is not a valid address. Recoverable: yes. Fix the input: send a valid email address, then retry. `invalid_address`: `address` has a field other than `line1`, `line2`, `city`, `state`, `postal_code`. Recoverable: yes. Fix the input: use only `line1`, `line2`, `city`, `state`, `postal_code`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "invalid_email": {
+                    "summary": "email is not a valid address.",
+                    "value": {
+                      "error": "invalid_email",
+                      "message": "email is not a valid address."
+                    }
+                  },
+                  "invalid_address": {
+                    "summary": "address has a field other than line1, line2, city, state, postal_code.",
+                    "value": {
+                      "error": "invalid_address",
+                      "message": "address has a field other than line1, line2, city, state, postal_code."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer key, or an unresolved Passport reference. Recoverable: yes. Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing key or another API's key",
+                    "value": {
+                      "error": "unauthorized",
+                      "message": "Missing or invalid bearer key for this API."
+                    }
+                  },
+                  "unresolved_reference": {
+                    "summary": "A {{vault:...}} reference skipped the proxy",
+                    "value": {
+                      "error": "unresolved_reference",
+                      "message": "Received an unresolved Passport reference. Route this call through the Passport Secure Access Proxy."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`player_not_found`: Unknown `player_id`. Recoverable: no. Stop: the player ID is wrong. Do not guess another ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "player_not_found": {
+                    "summary": "Unknown player_id.",
+                    "value": {
+                      "error": "player_not_found",
+                      "message": "Unknown player_id."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`profile_deleted`: The player's personal data was deleted on request. Recoverable: no. Stop: the personal data was deleted on request. Do not recreate or look it up elsewhere.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "profile_deleted": {
+                    "summary": "The player's personal data was deleted on request.",
+                    "value": {
+                      "error": "profile_deleted",
+                      "message": "The player's personal data was deleted on request."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error. Recoverable: maybe. Retry once with backoff. If it repeats, stop and report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "error": "internal",
+                  "message": "Unexpected error."
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "player_id"
+                ],
+                "properties": {
+                  "player_id": {
+                    "type": "string",
+                    "description": "Sandbox player ID, `P-1001` to `P-1005`."
+                  },
+                  "email": {
+                    "type": "string",
+                    "x-pii": true,
+                    "x-ccpa-category": "identifiers",
+                    "x-pii-sensitive": false,
+                    "format": "email",
+                    "description": "Email address. Personal data (`x-pii`)."
+                  },
+                  "phone": {
+                    "type": "string",
+                    "x-pii": true,
+                    "x-ccpa-category": "identifiers",
+                    "x-pii-sensitive": false,
+                    "description": "Phone number. Personal data (`x-pii`)."
+                  },
+                  "address": {
+                    "type": "object",
+                    "properties": {
+                      "line1": {
+                        "type": "string",
+                        "x-pii": true,
+                        "x-ccpa-category": "identifiers",
+                        "x-pii-sensitive": false
+                      },
+                      "line2": {
+                        "type": "string",
+                        "x-pii": true,
+                        "x-ccpa-category": "identifiers",
+                        "x-pii-sensitive": false,
+                        "nullable": true
+                      },
+                      "city": {
+                        "type": "string",
+                        "x-pii": true,
+                        "x-ccpa-category": "identifiers",
+                        "x-pii-sensitive": false
+                      },
+                      "state": {
+                        "type": "string",
+                        "x-pii": true,
+                        "x-ccpa-category": "identifiers",
+                        "x-pii-sensitive": false,
+                        "description": "Two-letter US state of the player."
+                      },
+                      "postal_code": {
+                        "type": "string",
+                        "x-pii": true,
+                        "x-ccpa-category": "identifiers",
+                        "x-pii-sensitive": false
+                      }
+                    },
+                    "description": "Postal address. Every property is personal data (`x-pii`)."
+                  }
+                }
+              },
+              "example": {
+                "player_id": "P-1001",
+                "email": "avery.marlowe@example.com",
+                "phone": "+1-201-555-0101"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profiles/deletion-request": {
+      "post": {
+        "tags": [
+          "player-profiles"
+        ],
+        "operationId": "player_profiles_post_profiles_deletion-request",
+        "summary": "Request deletion of a player's personal data (idempotent)",
+        "description": "Delete a player's personal data (CCPA right to delete). Idempotent on `idempotency_key`: the first call deletes and returns `201`, replays return the same record with `200`. Sandbox deletion is immediate. **Destructive: the sandbox resets with `npm run reset`.**\n\n**Errors** (with what a client or agent should do)\n\n| Status | `error` | When | Recoverable | What to do |\n|---|---|---|---|---|\n| 404 | `player_not_found` | Unknown `player_id`. | no | Stop: the player ID is wrong. Do not guess another ID. |\n| 400 | `missing_fields` | A required field is missing | yes | Fix the input: add the fields listed in `fields`, then retry. |\n| 401 | `unauthorized` | Missing key, or another API's key | yes | Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. |\n| 401 | `unresolved_reference` | A Passport reference skipped the proxy | yes | Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry. |",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "request_id",
+                    "player_id",
+                    "status",
+                    "idempotency_key",
+                    "requested_at"
+                  ],
+                  "properties": {
+                    "request_id": {
+                      "type": "string",
+                      "description": "Unique key per credit. Replaying the same key returns the same result and never double-credits."
+                    },
+                    "player_id": {
+                      "type": "string",
+                      "description": "Unique key per credit. Replaying the same key returns the same result and never double-credits."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "completed"
+                      ],
+                      "description": "Lifecycle status."
+                    },
+                    "idempotency_key": {
+                      "type": "string",
+                      "description": "Unique key per credit. Replaying the same key returns the same result and never double-credits."
+                    },
+                    "requested_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the request was received (ISO 8601)."
+                    }
+                  }
+                },
+                "example": {
+                  "request_id": "DEL-00001",
+                  "player_id": "P-1005",
+                  "status": "completed",
+                  "idempotency_key": "demo-delete-001",
+                  "requested_at": "2026-12-08T23:07:15.596Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request: missing fields, invalid JSON or invalid values. Recoverable: yes. Fix the input: add the fields listed in `fields`, then retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "error": "missing_fields",
+                  "message": "Missing required field(s): player_id.",
+                  "fields": [
+                    "player_id"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer key, or an unresolved Passport reference. Recoverable: yes. Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing key or another API's key",
+                    "value": {
+                      "error": "unauthorized",
+                      "message": "Missing or invalid bearer key for this API."
+                    }
+                  },
+                  "unresolved_reference": {
+                    "summary": "A {{vault:...}} reference skipped the proxy",
+                    "value": {
+                      "error": "unresolved_reference",
+                      "message": "Received an unresolved Passport reference. Route this call through the Passport Secure Access Proxy."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`player_not_found`: Unknown `player_id`. Recoverable: no. Stop: the player ID is wrong. Do not guess another ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "player_not_found": {
+                    "summary": "Unknown player_id.",
+                    "value": {
+                      "error": "player_not_found",
+                      "message": "Unknown player_id."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error. Recoverable: maybe. Retry once with backoff. If it repeats, stop and report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "error": "internal",
+                  "message": "Unexpected error."
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "player_id",
+                  "idempotency_key"
+                ],
+                "properties": {
+                  "player_id": {
+                    "type": "string",
+                    "description": "Sandbox player ID, `P-1001` to `P-1005`."
+                  },
+                  "idempotency_key": {
+                    "type": "string",
+                    "description": "Unique key per credit. Replaying the same key returns the same result and never double-credits."
+                  }
+                }
+              },
+              "example": {
+                "player_id": "P-1005",
+                "idempotency_key": "demo-delete-001"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Send this API's own key as a Passport reference, {{vault:RIDGELINE_PLAYER_PROFILES_KEY}}, never a raw key.\n\n## Getting access (credential acquisition)\n\n1. **Find the API** in the Postman API Catalog (or the Ridgeline Sandbox workspace): **Player Profiles API**, owned by **Team Player Experience**.\n2. **Request access** in Postman Passport: namespace **Ridgeline Sandbox**, resource group **Player Profiles API**. Pick the shortest duration that covers the job and give a reason.\n3. **Wait for approval** from Team Player Experience. The grant is scoped to this API's endpoints (method + host + path) and expires on its own.\n4. **Use the reference**, not a key: `passport whoami` shows it, e.g. `{{vault:RIDGELINE_PLAYER_PROFILES_KEY}}`. Send it as `Authorization: Bearer {{vault:RIDGELINE_PLAYER_PROFILES_KEY}}` through the Passport proxy.\n\nThere are no scopes beyond the endpoint grant. One grant per API: a key for one API never works on another.\n"
+      }
+    }
+  }
+}
