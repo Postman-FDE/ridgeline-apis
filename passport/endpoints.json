@@ -119,6 +119,33 @@
       "secret_label": "Authorization",
       "secret_reference": "RIDGELINE_GEO_COMPLIANCE_KEY",
       "header_template": "Bearer {{vault:RIDGELINE_GEO_COMPLIANCE_KEY}}"
+    },
+    {
+      "namespace_resource_group": "Player Profiles API",
+      "owner": "Team Player Experience",
+      "method": "POST",
+      "path": "/player-profiles/v1/profiles/get",
+      "secret_label": "Authorization",
+      "secret_reference": "RIDGELINE_PLAYER_PROFILES_KEY",
+      "header_template": "Bearer {{vault:RIDGELINE_PLAYER_PROFILES_KEY}}"
+    },
+    {
+      "namespace_resource_group": "Player Profiles API",
+      "owner": "Team Player Experience",
+      "method": "POST",
+      "path": "/player-profiles/v1/profiles/contact/update",
+      "secret_label": "Authorization",
+      "secret_reference": "RIDGELINE_PLAYER_PROFILES_KEY",
+      "header_template": "Bearer {{vault:RIDGELINE_PLAYER_PROFILES_KEY}}"
+    },
+    {
+      "namespace_resource_group": "Player Profiles API",
+      "owner": "Team Player Experience",
+      "method": "POST",
+      "path": "/player-profiles/v1/profiles/deletion-request",
+      "secret_label": "Authorization",
+      "secret_reference": "RIDGELINE_PLAYER_PROFILES_KEY",
+      "header_template": "Bearer {{vault:RIDGELINE_PLAYER_PROFILES_KEY}}"
     }
   ]
 }
