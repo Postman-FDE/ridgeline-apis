@@ -1,0 +1,36 @@
+# Keep the build context small, and keep real keys out of the image. Next's standalone
+# output copies .env files into the build, so the .env rules below are load-bearing.
+.git
+.gitignore
+node_modules
+.next
+npm-debug.log*
+
+.env
+.env.local
+.env.*.local
+.env.production
+
+# Demo-only and tooling trees. These mirror next.config.mjs's outputFileTracingExcludes;
+# note that lib/ is NOT excluded -- app/page.tsx imports lib/catalog.mjs.
+sdks/
+demo/
+passport/
+postman/
+docs/
+scripts/
+.postman/
+
+# OpenAPI specs are not served by the container. The demo has the audit tool generate them from the
+# Postman collections instead, so a client cannot just download them.
+public/specs/
+
+# Other deploy targets and docs.
+vercel.json
+.vercelignore
+README.md
+AGENTS.md
+AGENT.md
+
+# Postman environments with real keys filled in.
+*.local.postman_environment.json

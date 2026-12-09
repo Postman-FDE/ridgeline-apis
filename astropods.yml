@@ -1,0 +1,108 @@
+# yaml-language-server: $schema=https://astropods.com/schema/package.json
+# Ridgeline API Sandbox on Astropods: eight sportsbook/casino APIs plus an admin API,
+# served from one container at /<service>/v1/....
+#
+# This is not a chat agent. `interfaces.frontend: true` makes the platform route raw
+# HTTP straight to the container on :80, where the app's own per-API bearer keys do the
+# authenticating (lib/api/http.mjs). We mount no Astropods auth guard.
+#
+# One manual step after the first deploy: set this agent's interface access to **Public**
+# on its Configure screen in the dashboard. Public is the only setting that removes the
+# OIDC sign-in at the front door, and machine callers (curl, the Passport proxy, the
+# Postman CLI) cannot complete a browser sign-in. It is not declarable here --
+# `meta.visibility` was deprecated in spec v1.5 in favour of the UI and API.
+spec: blueprint/v1
+name: "ridgeline-api-sandbox"
+
+agent:
+  build:
+    context: .
+    dockerfile: Dockerfile
+
+  interfaces:
+    frontend: true     # raw HTTP to the container on :80; no built-in chat UI
+    messaging: false   # the default once `interfaces` is declared; explicit for the next reader
+
+  # All six APIs share one in-process state store (lib/api/store.mjs), and the flows cross
+  # services: placing a bet reads markets/boosts/jurisdictions and writes the player's
+  # wagered total and cash balance. A second replica would serve divergent state, so pin
+  # to one. Single-replica is exactly the condition that makes the in-memory store correct.
+  distributed: false
+
+  # NO healthcheck block, deliberately. Two deploys failed the platform readiness gate --
+  # build 843c641d with `test: ["CMD", "node", "-e", ...]` and build 3b4ff94f with
+  # `path: /healthz` -- both with the identical signature: app container state=Running,
+  # restart_count=0, ready=false, every alert ok, dead at 30m with "exceeded 30m in
+  # deploying without becoming healthy". The container is not at fault: the same image run
+  # locally serves all seven APIs, and probed by container IP it answers 200 on both `/`
+  # and `/healthz`. What the two failures share is declaring a healthcheck at all, and the
+  # documented minimal frontend agent (docs.astropods.com/frontend-agents.md) declares
+  # none -- so let the platform use its own default probe.
+  # NOTE: `/health`, `/ready`, `/readyz`, `/livez` and `/status` all 404 on this app. If the
+  # platform's default probe hits one of those, add a route for it rather than a healthcheck.
+
+# One bearer key per API, read at request time by lib/api/keys.mjs. A key that is not set
+# does not crash the container -- that service answers 503 `not_configured` while /healthz
+# still reports ok, so supply all nine at deploy time.
+inputs:
+  API_KEY_MARKETS:
+    name: API_KEY_MARKETS
+    datatype: string
+    secret: true
+    description: "Bearer key for the markets API (Team Trading)"
+    display-as: short-text
+  API_KEY_WALLET:
+    name: API_KEY_WALLET
+    datatype: string
+    secret: true
+    description: "Bearer key for the wallet API (Team Payments)"
+    display-as: short-text
+  API_KEY_PROMOTIONS:
+    name: API_KEY_PROMOTIONS
+    datatype: string
+    secret: true
+    description: "Bearer key for the promotions API (Team Promotions)"
+    display-as: short-text
+  API_KEY_PLAYER_LIMITS:
+    name: API_KEY_PLAYER_LIMITS
+    datatype: string
+    secret: true
+    description: "Bearer key for the player-limits API (Team Responsible Gaming)"
+    display-as: short-text
+  API_KEY_BETS:
+    name: API_KEY_BETS
+    datatype: string
+    secret: true
+    description: "Bearer key for the bets API (Team Bet Platform)"
+    display-as: short-text
+  API_KEY_GEO_COMPLIANCE:
+    name: API_KEY_GEO_COMPLIANCE
+    datatype: string
+    secret: true
+    description: "Bearer key for the geo-compliance API (Team Compliance)"
+    display-as: short-text
+  API_KEY_PLAYER_PROFILES:
+    name: API_KEY_PLAYER_PROFILES
+    datatype: string
+    secret: true
+    description: "Bearer key for the player-profiles API (Team Player Experience)"
+    display-as: short-text
+  API_KEY_PAYMENT_METHODS:
+    name: API_KEY_PAYMENT_METHODS
+    datatype: string
+    secret: true
+    description: "Bearer key for the payment-methods API (Team Payments)"
+    display-as: short-text
+  API_KEY_ADMIN:
+    name: API_KEY_ADMIN
+    datatype: string
+    secret: true
+    description: "Bearer key for the sandbox admin API (/admin/v1/reset, /admin/v1/status)"
+    display-as: short-text
+
+dev:
+  interfaces:
+    frontend:
+      # Locally the container keeps its own port and the platform proxies :80 to it,
+      # so `ast project start` does not need privileged port binding.
+      port: 4100
