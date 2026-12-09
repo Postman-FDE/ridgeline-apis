@@ -17,3 +17,6 @@ demo/bet-slip/.env.*
 demo/bet-slip/.agent/
 sdks/**/node_modules/
 sdks/**/dist/
+
+# Postman environments with real keys filled in. Never commit, deploy, or bake into an image.
+*.local.postman_environment.json

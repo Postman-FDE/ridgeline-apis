@@ -4,3 +4,4 @@ docs/
 .env*
 !.env.example
 sdks/
+*.local.postman_environment.json
