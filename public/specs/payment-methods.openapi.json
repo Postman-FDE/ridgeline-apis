@@ -1,0 +1,688 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Ridgeline Payment Methods API",
+    "version": "1.0.0",
+    "description": "Saved payment methods per player: cardholder name, card last 4 and expiry, billing address, receipt email and billing phone. Only the last four card digits are ever stored. All data is fictional.\n\n**Saved payment methods** for each player: cardholder name, card last 4 and expiry, billing address, receipt email and billing phone. Only the last four digits of a card are ever stored or returned.\n\n**Owner:** Team Payments · **Consumers:** checkout, support console\n\n**All data is fictional.** Sandbox players `P-1001` and `P-1002` have a saved method.\n\n## Authentication\n\nSend `Authorization: Bearer <key>`. **Each API has its own key**, and a key for one API is rejected by the others.\n\nKeys are never handed out directly. Request access and you receive a **credential reference** such as `{{vault:RIDGELINE_BETS_KEY}}`. A secure access proxy (Postman Passport) swaps the reference for the real key at call time, so neither your code, your agent nor its logs ever hold the secret.\n\n| Response | Meaning |\n|---|---|\n| `401 unauthorized` | Missing key, or a key for a different API |\n| `401 unresolved_reference` | A `{{vault:...}}` reference reached the API unresolved: the call skipped the proxy |\n\n\n## Getting access (credential acquisition)\n\n1. **Find the API** in the Postman API Catalog (or the Ridgeline Sandbox workspace): **Payment Methods API**, owned by **Team Payments**.\n2. **Request access** in Postman Passport: namespace **Ridgeline Sandbox**, resource group **Payment Methods API**. Pick the shortest duration that covers the job and give a reason.\n3. **Wait for approval** from Team Payments. The grant is scoped to this API's endpoints (method + host + path) and expires on its own.\n4. **Use the reference**, not a key: `passport whoami` shows it, e.g. `{{vault:RIDGELINE_PAYMENT_METHODS_KEY}}`. Send it as `Authorization: Bearer {{vault:RIDGELINE_PAYMENT_METHODS_KEY}}` through the Passport proxy.\n\nThere are no scopes beyond the endpoint grant. One grant per API: a key for one API never works on another.\n\n\n## Conventions\n\n- **Base URL:** `https://<host>/<api>`, e.g. `https://<host>/bets/v1/bets`. Paths are exact (no path parameters), so access grants can match method + host + path.\n- **Money:** every amount is an **integer in minor units (cents)**. `1000` = $10.00. Decimals are rejected.\n- **Products:** `sportsbook` or `casino`.\n- **Players:** sandbox players `P-1001` to `P-1005` (see each API's notes).\n- **Errors:** JSON `{ \"error\": \"<code>\", \"message\": \"<human readable>\" }`, plus extra fields where noted.\n- **Idempotency:** write endpoints that move value take an `idempotency_key` or are naturally idempotent (claims).\n\n*Ridgeline is a fictional company; all data is sandbox data.*",
+    "contact": {
+      "name": "Team Payments"
+    },
+    "x-owner": "Team Payments"
+  },
+  "servers": [
+    {
+      "url": "https://{host}/payment-methods",
+      "description": "Hosted sandbox (route through Passport)",
+      "variables": {
+        "host": {
+          "default": "your-project.vercel.app"
+        }
+      }
+    },
+    {
+      "url": "http://localhost:4100/payment-methods",
+      "description": "Local (next dev)"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "payment-methods",
+      "description": "Saved payment methods per player: cardholder name, card last 4 and expiry, billing address, receipt email and billing phone. Only the last four card digits are ever stored. All data is fictional. Owner: Team Payments."
+    }
+  ],
+  "paths": {
+    "/v1/payment-methods/list": {
+      "post": {
+        "tags": [
+          "payment-methods"
+        ],
+        "operationId": "payment_methods_post_payment-methods_list",
+        "summary": "List a player's saved payment methods",
+        "description": "List a player's saved payment methods. Returns personal data: do not log the response.\n\n**Errors** (with what a client or agent should do)\n\n| Status | `error` | When | Recoverable | What to do |\n|---|---|---|---|---|\n| 404 | `player_not_found` | Unknown `player_id`. | no | Stop: the player ID is wrong. Do not guess another ID. |\n| 400 | `missing_fields` | A required field is missing | yes | Fix the input: add the fields listed in `fields`, then retry. |\n| 401 | `unauthorized` | Missing key, or another API's key | yes | Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. |\n| 401 | `unresolved_reference` | A Passport reference skipped the proxy | yes | Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry. |",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "player_id",
+                    "payment_methods"
+                  ],
+                  "properties": {
+                    "player_id": {
+                      "type": "string",
+                      "description": "Sandbox player ID, `P-1001` to `P-1005`."
+                    },
+                    "payment_methods": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "payment_method_id",
+                          "player_id",
+                          "cardholder_name",
+                          "card_last4",
+                          "card_expiry",
+                          "billing_address",
+                          "receipt_email"
+                        ],
+                        "properties": {
+                          "payment_method_id": {
+                            "type": "string",
+                            "description": "Sandbox player ID, `P-1001` to `P-1005`."
+                          },
+                          "player_id": {
+                            "type": "string",
+                            "description": "Sandbox player ID, `P-1001` to `P-1005`."
+                          },
+                          "cardholder_name": {
+                            "type": "string",
+                            "description": "Name on the card."
+                          },
+                          "card_last4": {
+                            "type": "string",
+                            "description": "Last four digits of the card. The full number is never stored."
+                          },
+                          "card_expiry": {
+                            "type": "string",
+                            "x-pii": true,
+                            "x-ccpa-category": "financial",
+                            "x-pii-sensitive": true,
+                            "description": "Card expiry, MM/YY."
+                          },
+                          "billing_address": {
+                            "type": "object",
+                            "required": [
+                              "line1",
+                              "city",
+                              "state",
+                              "postal_code"
+                            ],
+                            "properties": {
+                              "line1": {
+                                "type": "string"
+                              },
+                              "city": {
+                                "type": "string",
+                                "x-pii": true,
+                                "x-ccpa-category": "identifiers",
+                                "x-pii-sensitive": false
+                              },
+                              "state": {
+                                "type": "string",
+                                "description": "Two-letter US state of the player."
+                              },
+                              "postal_code": {
+                                "type": "string",
+                                "x-pii": true,
+                                "x-ccpa-category": "identifiers",
+                                "x-pii-sensitive": false
+                              }
+                            },
+                            "x-pii": true,
+                            "x-ccpa-category": "identifiers",
+                            "x-pii-sensitive": false,
+                            "description": "Billing address."
+                          },
+                          "receipt_email": {
+                            "type": "string",
+                            "x-pii": true,
+                            "x-ccpa-category": "identifiers",
+                            "x-pii-sensitive": false,
+                            "format": "email",
+                            "description": "Where receipts are sent."
+                          },
+                          "billing_phone": {
+                            "type": "string",
+                            "x-pii": true,
+                            "x-ccpa-category": "identifiers",
+                            "x-pii-sensitive": false,
+                            "nullable": true,
+                            "description": "Billing phone number."
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "player_id": "P-1001",
+                  "payment_methods": [
+                    {
+                      "payment_method_id": "PM-0001",
+                      "player_id": "P-1001",
+                      "cardholder_name": "Avery Marlowe",
+                      "card_last4": "4242",
+                      "card_expiry": "09/29",
+                      "billing_address": {
+                        "line1": "12 Harbor Row",
+                        "city": "Newark",
+                        "state": "NJ",
+                        "postal_code": "07102"
+                      },
+                      "receipt_email": "avery.marlowe@example.com",
+                      "billing_phone": "+1-201-555-0101"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request: missing fields, invalid JSON or invalid values. Recoverable: yes. Fix the input: add the fields listed in `fields`, then retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "error": "missing_fields",
+                  "message": "Missing required field(s): player_id.",
+                  "fields": [
+                    "player_id"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer key, or an unresolved Passport reference. Recoverable: yes. Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing key or another API's key",
+                    "value": {
+                      "error": "unauthorized",
+                      "message": "Missing or invalid bearer key for this API."
+                    }
+                  },
+                  "unresolved_reference": {
+                    "summary": "A {{vault:...}} reference skipped the proxy",
+                    "value": {
+                      "error": "unresolved_reference",
+                      "message": "Received an unresolved Passport reference. Route this call through the Passport Secure Access Proxy."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`player_not_found`: Unknown `player_id`. Recoverable: no. Stop: the player ID is wrong. Do not guess another ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "player_not_found": {
+                    "summary": "Unknown player_id.",
+                    "value": {
+                      "error": "player_not_found",
+                      "message": "Unknown player_id."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error. Recoverable: maybe. Retry once with backoff. If it repeats, stop and report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "error": "internal",
+                  "message": "Unexpected error."
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "player_id"
+                ],
+                "properties": {
+                  "player_id": {
+                    "type": "string",
+                    "description": "Sandbox player ID, `P-1001` to `P-1005`."
+                  }
+                }
+              },
+              "example": {
+                "player_id": "P-1001"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/payment-methods/add": {
+      "post": {
+        "tags": [
+          "payment-methods"
+        ],
+        "operationId": "payment_methods_post_payment-methods_add",
+        "summary": "Save a payment method for a player",
+        "description": "Save a payment method. Send only `card_last4`, never a full card number.\n\n**Errors** (with what a client or agent should do)\n\n| Status | `error` | When | Recoverable | What to do |\n|---|---|---|---|---|\n| 400 | `invalid_card` | `card_last4` is not exactly four digits. | yes | Fix the input: send only the last four digits as `card_last4`. Never send a full card number. |\n| 404 | `player_not_found` | Unknown `player_id`. | no | Stop: the player ID is wrong. Do not guess another ID. |\n| 400 | `missing_fields` | A required field is missing | yes | Fix the input: add the fields listed in `fields`, then retry. |\n| 401 | `unauthorized` | Missing key, or another API's key | yes | Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. |\n| 401 | `unresolved_reference` | A Passport reference skipped the proxy | yes | Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry. |",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "payment_method_id",
+                    "player_id",
+                    "cardholder_name",
+                    "card_last4",
+                    "card_expiry",
+                    "billing_address",
+                    "receipt_email"
+                  ],
+                  "properties": {
+                    "payment_method_id": {
+                      "type": "string",
+                      "description": "Sandbox player ID, `P-1001` to `P-1005`."
+                    },
+                    "player_id": {
+                      "type": "string",
+                      "description": "Sandbox player ID, `P-1001` to `P-1005`."
+                    },
+                    "cardholder_name": {
+                      "type": "string",
+                      "description": "Name on the card."
+                    },
+                    "card_last4": {
+                      "type": "string",
+                      "description": "Last four digits of the card. The full number is never stored."
+                    },
+                    "card_expiry": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "financial",
+                      "x-pii-sensitive": true,
+                      "description": "Card expiry, MM/YY."
+                    },
+                    "billing_address": {
+                      "type": "object",
+                      "required": [
+                        "line1",
+                        "city",
+                        "state",
+                        "postal_code"
+                      ],
+                      "properties": {
+                        "line1": {
+                          "type": "string"
+                        },
+                        "city": {
+                          "type": "string",
+                          "x-pii": true,
+                          "x-ccpa-category": "identifiers",
+                          "x-pii-sensitive": false
+                        },
+                        "state": {
+                          "type": "string",
+                          "description": "Two-letter US state of the player."
+                        },
+                        "postal_code": {
+                          "type": "string",
+                          "x-pii": true,
+                          "x-ccpa-category": "identifiers",
+                          "x-pii-sensitive": false
+                        }
+                      },
+                      "x-pii": true,
+                      "x-ccpa-category": "identifiers",
+                      "x-pii-sensitive": false,
+                      "description": "Billing address."
+                    },
+                    "receipt_email": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "identifiers",
+                      "x-pii-sensitive": false,
+                      "format": "email",
+                      "description": "Where receipts are sent."
+                    },
+                    "billing_phone": {
+                      "type": "string",
+                      "x-pii": true,
+                      "x-ccpa-category": "identifiers",
+                      "x-pii-sensitive": false,
+                      "nullable": true,
+                      "description": "Billing phone number."
+                    }
+                  }
+                },
+                "example": {
+                  "payment_method_id": "PM-0003",
+                  "player_id": "P-1003",
+                  "cardholder_name": "Riley Okafor",
+                  "card_last4": "0005",
+                  "card_expiry": "12/30",
+                  "billing_address": {
+                    "line1": "55 Lakeshore Dr",
+                    "city": "Detroit",
+                    "state": "MI",
+                    "postal_code": "48226"
+                  },
+                  "receipt_email": "riley.okafor@example.com",
+                  "billing_phone": "+1-313-555-0103"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_card`: `card_last4` is not exactly four digits. Recoverable: yes. Fix the input: send only the last four digits as `card_last4`. Never send a full card number.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "invalid_card": {
+                    "summary": "card_last4 is not exactly four digits.",
+                    "value": {
+                      "error": "invalid_card",
+                      "message": "card_last4 is not exactly four digits."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer key, or an unresolved Passport reference. Recoverable: yes. Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing key or another API's key",
+                    "value": {
+                      "error": "unauthorized",
+                      "message": "Missing or invalid bearer key for this API."
+                    }
+                  },
+                  "unresolved_reference": {
+                    "summary": "A {{vault:...}} reference skipped the proxy",
+                    "value": {
+                      "error": "unresolved_reference",
+                      "message": "Received an unresolved Passport reference. Route this call through the Passport Secure Access Proxy."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`player_not_found`: Unknown `player_id`. Recoverable: no. Stop: the player ID is wrong. Do not guess another ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "player_not_found": {
+                    "summary": "Unknown player_id.",
+                    "value": {
+                      "error": "player_not_found",
+                      "message": "Unknown player_id."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error. Recoverable: maybe. Retry once with backoff. If it repeats, stop and report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "message"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "error": "internal",
+                  "message": "Unexpected error."
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "player_id",
+                  "cardholder_name",
+                  "card_last4",
+                  "card_expiry",
+                  "billing_address",
+                  "receipt_email"
+                ],
+                "properties": {
+                  "player_id": {
+                    "type": "string",
+                    "description": "Sandbox player ID, `P-1001` to `P-1005`."
+                  },
+                  "cardholder_name": {
+                    "type": "string",
+                    "description": "Name on the card."
+                  },
+                  "card_last4": {
+                    "type": "string",
+                    "description": "Last four digits of the card. The full number is never stored."
+                  },
+                  "card_expiry": {
+                    "type": "string",
+                    "x-pii": true,
+                    "x-ccpa-category": "financial",
+                    "x-pii-sensitive": true,
+                    "description": "Card expiry, MM/YY."
+                  },
+                  "billing_address": {
+                    "type": "object",
+                    "required": [
+                      "line1",
+                      "city",
+                      "state",
+                      "postal_code"
+                    ],
+                    "properties": {
+                      "line1": {
+                        "type": "string"
+                      },
+                      "city": {
+                        "type": "string",
+                        "x-pii": true,
+                        "x-ccpa-category": "identifiers",
+                        "x-pii-sensitive": false
+                      },
+                      "state": {
+                        "type": "string",
+                        "description": "Two-letter US state of the player."
+                      },
+                      "postal_code": {
+                        "type": "string",
+                        "x-pii": true,
+                        "x-ccpa-category": "identifiers",
+                        "x-pii-sensitive": false
+                      }
+                    },
+                    "x-pii": true,
+                    "x-ccpa-category": "identifiers",
+                    "x-pii-sensitive": false,
+                    "description": "Billing address."
+                  },
+                  "receipt_email": {
+                    "type": "string",
+                    "x-pii": true,
+                    "x-ccpa-category": "identifiers",
+                    "x-pii-sensitive": false,
+                    "format": "email",
+                    "description": "Where receipts are sent."
+                  },
+                  "billing_phone": {
+                    "type": "string",
+                    "x-pii": true,
+                    "x-ccpa-category": "identifiers",
+                    "x-pii-sensitive": false,
+                    "description": "Billing phone number."
+                  }
+                }
+              },
+              "example": {
+                "player_id": "P-1003",
+                "cardholder_name": "Riley Okafor",
+                "card_last4": "0005",
+                "card_expiry": "12/30",
+                "billing_address": {
+                  "line1": "55 Lakeshore Dr",
+                  "city": "Detroit",
+                  "state": "MI",
+                  "postal_code": "48226"
+                },
+                "receipt_email": "riley.okafor@example.com",
+                "billing_phone": "+1-313-555-0103"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Send this API's own key as a Passport reference, {{vault:RIDGELINE_PAYMENT_METHODS_KEY}}, never a raw key.\n\n## Getting access (credential acquisition)\n\n1. **Find the API** in the Postman API Catalog (or the Ridgeline Sandbox workspace): **Payment Methods API**, owned by **Team Payments**.\n2. **Request access** in Postman Passport: namespace **Ridgeline Sandbox**, resource group **Payment Methods API**. Pick the shortest duration that covers the job and give a reason.\n3. **Wait for approval** from Team Payments. The grant is scoped to this API's endpoints (method + host + path) and expires on its own.\n4. **Use the reference**, not a key: `passport whoami` shows it, e.g. `{{vault:RIDGELINE_PAYMENT_METHODS_KEY}}`. Send it as `Authorization: Bearer {{vault:RIDGELINE_PAYMENT_METHODS_KEY}}` through the Passport proxy.\n\nThere are no scopes beyond the endpoint grant. One grant per API: a key for one API never works on another.\n"
+      }
+    }
+  }
+}

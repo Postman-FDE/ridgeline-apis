@@ -41,7 +41,7 @@ w('demo/bet-slip/.agent/session-2026-10-05.jsonl', [
   { ts: '2026-10-05T18:02:31Z', role: 'assistant', content: `The key is set. Retrying with debug logging: curl -v -H 'Authorization: Bearer ${raw('markets')}' ...` },
 ].map((l) => JSON.stringify(l)).join('\n') + '\n');
 w('demo/agent/.env', `RIDGELINE_BASE_URL=${base}
-${['markets', 'wallet', 'promotions', 'player-limits', 'bets', 'geo-compliance', 'player-profiles'].map((s) => `RIDGELINE_${s.replace(/-/g, '_').toUpperCase()}_KEY=${ref(s)}`).join('\n')}
+${['markets', 'wallet', 'promotions', 'player-limits', 'bets', 'geo-compliance', 'player-profiles', 'payment-methods'].map((s) => `RIDGELINE_${s.replace(/-/g, '_').toUpperCase()}_KEY=${ref(s)}`).join('\n')}
 PASSPORT_PROXY_URL=
 ANTHROPIC_API_KEY={{vault:ANTHROPIC_API_KEY}}
 RIDGELINE_AGENT_MODEL=anthropic/claude-sonnet-4-5

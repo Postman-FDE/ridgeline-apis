@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
-const apis = ['markets', 'wallet', 'promotions', 'player-limits', 'bets', 'geo-compliance', 'player-profiles'];
+const apis = ['markets', 'wallet', 'promotions', 'player-limits', 'bets', 'geo-compliance', 'player-profiles', 'payment-methods'];
 const combined = {
   info: { name: 'Ridgeline Sandbox (mock)', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' },
   item: apis.map((api) => {
