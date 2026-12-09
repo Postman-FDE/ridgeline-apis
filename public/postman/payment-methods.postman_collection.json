@@ -1,0 +1,214 @@
+{
+  "info": {
+    "_postman_id": "5f2be1ae-f224-4d4b-92ff-6eeea6bec3e7",
+    "name": "Ridgeline · Payment Methods API",
+    "description": "Saved payment methods per player: cardholder name, card last 4 and expiry, billing address, receipt email and billing phone. Only the last four card digits are ever stored. All data is fictional.\n\n**Saved payment methods** for each player: cardholder name, card last 4 and expiry, billing address, receipt email and billing phone. Only the last four digits of a card are ever stored or returned.\n\n**Owner:** Team Payments · **Consumers:** checkout, support console\n\n**All data is fictional.** Sandbox players `P-1001` and `P-1002` have a saved method.\n\n## Authentication\n\nSend `Authorization: Bearer <key>`. **Each API has its own key**, and a key for one API is rejected by the others.\n\nKeys are never handed out directly. Request access and you receive a **credential reference** such as `{{vault:RIDGELINE_BETS_KEY}}`. A secure access proxy (Postman Passport) swaps the reference for the real key at call time, so neither your code, your agent nor its logs ever hold the secret.\n\n| Response | Meaning |\n|---|---|\n| `401 unauthorized` | Missing key, or a key for a different API |\n| `401 unresolved_reference` | A `{{vault:...}}` reference reached the API unresolved: the call skipped the proxy |\n\n\n## Getting access (credential acquisition)\n\n1. **Find the API** in the Postman API Catalog (or the Ridgeline Sandbox workspace): **Payment Methods API**, owned by **Team Payments**.\n2. **Request access** in Postman Passport: namespace **Ridgeline Sandbox**, resource group **Payment Methods API**. Pick the shortest duration that covers the job and give a reason.\n3. **Wait for approval** from Team Payments. The grant is scoped to this API's endpoints (method + host + path) and expires on its own.\n4. **Use the reference**, not a key: `passport whoami` shows it, e.g. `{{vault:RIDGELINE_PAYMENT_METHODS_KEY}}`. Send it as `Authorization: Bearer {{vault:RIDGELINE_PAYMENT_METHODS_KEY}}` through the Passport proxy.\n\nThere are no scopes beyond the endpoint grant. One grant per API: a key for one API never works on another.\n\n\n## Conventions\n\n- **Base URL:** `https://<host>/<api>`, e.g. `https://<host>/bets/v1/bets`. Paths are exact (no path parameters), so access grants can match method + host + path.\n- **Money:** every amount is an **integer in minor units (cents)**. `1000` = $10.00. Decimals are rejected.\n- **Products:** `sportsbook` or `casino`.\n- **Players:** sandbox players `P-1001` to `P-1005` (see each API's notes).\n- **Errors:** JSON `{ \"error\": \"<code>\", \"message\": \"<human readable>\" }`, plus extra fields where noted.\n- **Idempotency:** write endpoints that move value take an `idempotency_key` or are naturally idempotent (claims).\n\n*Ridgeline is a fictional company; all data is sandbox data.*\n\n## In this collection\n\nAuth is set once on the collection: Bearer `{{payment_methods_key}}`. In the **Ridgeline Sandbox · Passport** environment that variable is `{{vault:RIDGELINE_PAYMENT_METHODS_KEY}}`, so the Passport Secure Access Proxy injects the real key. Every request has tests (status, response time, content type, and the documented schema) and a saved example response.\n\n## Try it\n\n**Against the mock** (no key needed):\n\n```bash\ncurl -s -X POST https://ridgeline-sandbox.mock.postman.postman.dev/payment-methods/v1/payment-methods/list \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"player_id\":\"P-1001\"}'\n```\n\n**With the typed SDK** (`sdks/payment-methods/typescript`, generated with `postman sdk generate`):\n\n```ts\nimport { RidgelinePaymentMethods } from 'ridgeline-payment-methods';\n\nconst paymentMethods = new RidgelinePaymentMethods({ token: process.env.RIDGELINE_PAYMENT_METHODS_KEY }); // a Passport reference\npaymentMethods.baseUrl = 'https://<host>/payment-methods';\n\nconst result = await paymentMethods.paymentMethods.paymentMethodsPostPaymentMethodsList({\n  \"playerId\": \"P-1001\"\n});\n```\n\n**Spec:** `public/specs/payment-methods.openapi.json` (also served at `/specs/payment-methods.openapi.json`).\n\n\n## Environments\n\n| Environment | Use it for |\n|---|---|\n| **Ridgeline Sandbox · Mock** | Trying requests with no keys. The public mock answers every endpoint with its saved example response (no business logic) |\n| **Ridgeline Sandbox · Passport** | The real API. Keys are Passport references (`{{vault:RIDGELINE_*_KEY}}`), resolved by the Passport proxy |\n| **Ridgeline Sandbox · Local (no keys)** | `npm run local` on `http://localhost:4100`. Paste an owner key into the *current* value only |\n\n\n## Run it\n\n- **In Postman:** pick an environment, then **Run collection** in the Collection Runner.\n- **From a terminal:** `postman collection run public/postman/payment-methods.postman_collection.json -e <environment>`\n- **From the repo, against every collection:** `npm run test:postman`\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "List a player's saved payment methods",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/payment-methods/v1/payment-methods/list",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "payment-methods",
+            "v1",
+            "payment-methods",
+            "list"
+          ]
+        },
+        "description": "List a player's saved payment methods. Returns personal data: do not log the response.\n\n**Errors** (with what a client or agent should do)\n\n| Status | `error` | When | Recoverable | What to do |\n|---|---|---|---|---|\n| 404 | `player_not_found` | Unknown `player_id`. | no | Stop: the player ID is wrong. Do not guess another ID. |\n| 400 | `missing_fields` | A required field is missing | yes | Fix the input: add the fields listed in `fields`, then retry. |\n| 401 | `unauthorized` | Missing key, or another API's key | yes | Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. |\n| 401 | `unresolved_reference` | A Passport reference skipped the proxy | yes | Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry. |",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"player_id\": \"P-1001\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+              "pm.test('responds in under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+              "pm.test('JSON content type', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "pm.test('matches the documented response schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"required\":[\"player_id\",\"payment_methods\"],\"properties\":{\"player_id\":{\"type\":\"string\"},\"payment_methods\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"payment_method_id\",\"player_id\",\"cardholder_name\",\"card_last4\",\"card_expiry\",\"billing_address\",\"receipt_email\"],\"properties\":{\"payment_method_id\":{\"type\":\"string\"},\"player_id\":{\"type\":\"string\"},\"cardholder_name\":{\"type\":\"string\"},\"card_last4\":{\"type\":\"string\"},\"card_expiry\":{\"type\":\"string\",\"x-pii\":true,\"x-ccpa-category\":\"financial\",\"x-pii-sensitive\":true},\"billing_address\":{\"type\":\"object\",\"required\":[\"line1\",\"city\",\"state\",\"postal_code\"],\"properties\":{\"line1\":{\"type\":\"string\"},\"city\":{\"type\":\"string\",\"x-pii\":true,\"x-ccpa-category\":\"identifiers\",\"x-pii-sensitive\":false},\"state\":{\"type\":\"string\"},\"postal_code\":{\"type\":\"string\",\"x-pii\":true,\"x-ccpa-category\":\"identifiers\",\"x-pii-sensitive\":false}},\"x-pii\":true,\"x-ccpa-category\":\"identifiers\",\"x-pii-sensitive\":false},\"receipt_email\":{\"type\":\"string\",\"x-pii\":true,\"x-ccpa-category\":\"identifiers\",\"x-pii-sensitive\":false,\"format\":\"email\"},\"billing_phone\":{\"type\":[\"string\",\"null\"],\"x-pii\":true,\"x-ccpa-category\":\"identifiers\",\"x-pii-sensitive\":false}}}}}}));"
+            ]
+          }
+        }
+      ],
+      "response": [
+        {
+          "name": "Example (captured from the handlers)",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/payment-methods/v1/payment-methods/list",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payment-methods",
+                "v1",
+                "payment-methods",
+                "list"
+              ]
+            },
+            "description": "List a player's saved payment methods. Returns personal data: do not log the response.\n\n**Errors** (with what a client or agent should do)\n\n| Status | `error` | When | Recoverable | What to do |\n|---|---|---|---|---|\n| 404 | `player_not_found` | Unknown `player_id`. | no | Stop: the player ID is wrong. Do not guess another ID. |\n| 400 | `missing_fields` | A required field is missing | yes | Fix the input: add the fields listed in `fields`, then retry. |\n| 401 | `unauthorized` | Missing key, or another API's key | yes | Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. |\n| 401 | `unresolved_reference` | A Passport reference skipped the proxy | yes | Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry. |",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"player_id\": \"P-1001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"player_id\": \"P-1001\",\n  \"payment_methods\": [\n    {\n      \"payment_method_id\": \"PM-0001\",\n      \"player_id\": \"P-1001\",\n      \"cardholder_name\": \"Avery Marlowe\",\n      \"card_last4\": \"4242\",\n      \"card_expiry\": \"09/29\",\n      \"billing_address\": {\n        \"line1\": \"12 Harbor Row\",\n        \"city\": \"Newark\",\n        \"state\": \"NJ\",\n        \"postal_code\": \"07102\"\n      },\n      \"receipt_email\": \"avery.marlowe@example.com\",\n      \"billing_phone\": \"+1-201-555-0101\"\n    }\n  ]\n}",
+          "_postman_previewlanguage": "json"
+        }
+      ]
+    },
+    {
+      "name": "Save a payment method for a player",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/payment-methods/v1/payment-methods/add",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "payment-methods",
+            "v1",
+            "payment-methods",
+            "add"
+          ]
+        },
+        "description": "Save a payment method. Send only `card_last4`, never a full card number.\n\n**Errors** (with what a client or agent should do)\n\n| Status | `error` | When | Recoverable | What to do |\n|---|---|---|---|---|\n| 400 | `invalid_card` | `card_last4` is not exactly four digits. | yes | Fix the input: send only the last four digits as `card_last4`. Never send a full card number. |\n| 404 | `player_not_found` | Unknown `player_id`. | no | Stop: the player ID is wrong. Do not guess another ID. |\n| 400 | `missing_fields` | A required field is missing | yes | Fix the input: add the fields listed in `fields`, then retry. |\n| 401 | `unauthorized` | Missing key, or another API's key | yes | Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. |\n| 401 | `unresolved_reference` | A Passport reference skipped the proxy | yes | Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry. |",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"player_id\": \"P-1003\",\n  \"cardholder_name\": \"Riley Okafor\",\n  \"card_last4\": \"0005\",\n  \"card_expiry\": \"12/30\",\n  \"billing_address\": {\n    \"line1\": \"55 Lakeshore Dr\",\n    \"city\": \"Detroit\",\n    \"state\": \"MI\",\n    \"postal_code\": \"48226\"\n  },\n  \"receipt_email\": \"riley.okafor@example.com\",\n  \"billing_phone\": \"+1-313-555-0103\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+              "pm.test('responds in under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+              "pm.test('JSON content type', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "pm.test('matches the documented response schema', () => pm.response.to.have.jsonSchema({\"type\":\"object\",\"required\":[\"payment_method_id\",\"player_id\",\"cardholder_name\",\"card_last4\",\"card_expiry\",\"billing_address\",\"receipt_email\"],\"properties\":{\"payment_method_id\":{\"type\":\"string\"},\"player_id\":{\"type\":\"string\"},\"cardholder_name\":{\"type\":\"string\"},\"card_last4\":{\"type\":\"string\"},\"card_expiry\":{\"type\":\"string\",\"x-pii\":true,\"x-ccpa-category\":\"financial\",\"x-pii-sensitive\":true},\"billing_address\":{\"type\":\"object\",\"required\":[\"line1\",\"city\",\"state\",\"postal_code\"],\"properties\":{\"line1\":{\"type\":\"string\"},\"city\":{\"type\":\"string\",\"x-pii\":true,\"x-ccpa-category\":\"identifiers\",\"x-pii-sensitive\":false},\"state\":{\"type\":\"string\"},\"postal_code\":{\"type\":\"string\",\"x-pii\":true,\"x-ccpa-category\":\"identifiers\",\"x-pii-sensitive\":false}},\"x-pii\":true,\"x-ccpa-category\":\"identifiers\",\"x-pii-sensitive\":false},\"receipt_email\":{\"type\":\"string\",\"x-pii\":true,\"x-ccpa-category\":\"identifiers\",\"x-pii-sensitive\":false,\"format\":\"email\"},\"billing_phone\":{\"type\":[\"string\",\"null\"],\"x-pii\":true,\"x-ccpa-category\":\"identifiers\",\"x-pii-sensitive\":false}}}));"
+            ]
+          }
+        }
+      ],
+      "response": [
+        {
+          "name": "Example (captured from the handlers)",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/payment-methods/v1/payment-methods/add",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "payment-methods",
+                "v1",
+                "payment-methods",
+                "add"
+              ]
+            },
+            "description": "Save a payment method. Send only `card_last4`, never a full card number.\n\n**Errors** (with what a client or agent should do)\n\n| Status | `error` | When | Recoverable | What to do |\n|---|---|---|---|---|\n| 400 | `invalid_card` | `card_last4` is not exactly four digits. | yes | Fix the input: send only the last four digits as `card_last4`. Never send a full card number. |\n| 404 | `player_not_found` | Unknown `player_id`. | no | Stop: the player ID is wrong. Do not guess another ID. |\n| 400 | `missing_fields` | A required field is missing | yes | Fix the input: add the fields listed in `fields`, then retry. |\n| 401 | `unauthorized` | Missing key, or another API's key | yes | Re-authenticate: send this API's own key (as a Passport reference). Do not try other APIs' keys. |\n| 401 | `unresolved_reference` | A Passport reference skipped the proxy | yes | Route the call through the Passport Secure Access Proxy (check `HTTPS_PROXY` and `passport whoami`), then retry. |",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"player_id\": \"P-1003\",\n  \"cardholder_name\": \"Riley Okafor\",\n  \"card_last4\": \"0005\",\n  \"card_expiry\": \"12/30\",\n  \"billing_address\": {\n    \"line1\": \"55 Lakeshore Dr\",\n    \"city\": \"Detroit\",\n    \"state\": \"MI\",\n    \"postal_code\": \"48226\"\n  },\n  \"receipt_email\": \"riley.okafor@example.com\",\n  \"billing_phone\": \"+1-313-555-0103\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "OK",
+          "code": 201,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"payment_method_id\": \"PM-0003\",\n  \"player_id\": \"P-1003\",\n  \"cardholder_name\": \"Riley Okafor\",\n  \"card_last4\": \"0005\",\n  \"card_expiry\": \"12/30\",\n  \"billing_address\": {\n    \"line1\": \"55 Lakeshore Dr\",\n    \"city\": \"Detroit\",\n    \"state\": \"MI\",\n    \"postal_code\": \"48226\"\n  },\n  \"receipt_email\": \"riley.okafor@example.com\",\n  \"billing_phone\": \"+1-313-555-0103\"\n}",
+          "_postman_previewlanguage": "json"
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{payment_methods_key}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "boost_id",
+      "value": "BST-00001"
+    }
+  ]
+}

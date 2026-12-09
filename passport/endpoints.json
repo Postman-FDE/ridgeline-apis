@@ -146,6 +146,24 @@
       "secret_label": "Authorization",
       "secret_reference": "RIDGELINE_PLAYER_PROFILES_KEY",
       "header_template": "Bearer {{vault:RIDGELINE_PLAYER_PROFILES_KEY}}"
+    },
+    {
+      "namespace_resource_group": "Payment Methods API",
+      "owner": "Team Payments",
+      "method": "POST",
+      "path": "/payment-methods/v1/payment-methods/list",
+      "secret_label": "Authorization",
+      "secret_reference": "RIDGELINE_PAYMENT_METHODS_KEY",
+      "header_template": "Bearer {{vault:RIDGELINE_PAYMENT_METHODS_KEY}}"
+    },
+    {
+      "namespace_resource_group": "Payment Methods API",
+      "owner": "Team Payments",
+      "method": "POST",
+      "path": "/payment-methods/v1/payment-methods/add",
+      "secret_label": "Authorization",
+      "secret_reference": "RIDGELINE_PAYMENT_METHODS_KEY",
+      "header_template": "Bearer {{vault:RIDGELINE_PAYMENT_METHODS_KEY}}"
     }
   ]
 }
