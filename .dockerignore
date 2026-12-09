@@ -21,6 +21,10 @@ docs/
 scripts/
 .postman/
 
+# OpenAPI specs are not served by the container. The demo has the audit tool generate them from the
+# Postman collections instead, so a client cannot just download them.
+public/specs/
+
 # Other deploy targets and docs.
 vercel.json
 .vercelignore

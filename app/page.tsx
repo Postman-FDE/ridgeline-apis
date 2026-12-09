@@ -35,7 +35,6 @@ export default function Home() {
               </div>
             ))}
             <div className="links">
-              <a href={`/specs/${s.name}.openapi.json`}>OpenAPI spec</a>
               <a href={`/postman/${s.name}.postman_collection.json`}>Postman collection</a>
             </div>
           </section>
@@ -73,7 +72,7 @@ export default function Home() {
         <a href="/postman/e2e-championship-boost.postman_collection.json">End-to-end flow collection</a> ·{' '}
         <a href="/postman/sportsbook-app-contract.postman_collection.json">Consumer contract collection</a> ·{' '}
         <a href="/postman/sandbox.postman_environment.json">Environment</a> ·{' '}
-        <a href="/specs/history/bets.v1.openapi.json">bets v1 spec (deprecated)</a> · <a href="/healthz">Health</a>
+        <a href="/healthz">Health</a>
       </p>
 
       <footer>Ridgeline is a fictional company. This sandbox exists for demos and testing only.</footer>
